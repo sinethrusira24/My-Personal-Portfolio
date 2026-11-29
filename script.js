@@ -425,6 +425,7 @@ function initCommandPalette() {
         isOpen = true;
         overlay.classList.add('active');
         overlay.setAttribute('aria-hidden', 'false');
+        if (window._lenis) window._lenis.stop();
         setTimeout(() => {
             input.focus();
         }, 60);
@@ -436,6 +437,7 @@ function initCommandPalette() {
         overlay.classList.remove('active');
         overlay.setAttribute('aria-hidden', 'true');
         input.value = '';
+        if (window._lenis) window._lenis.start();
     }
 
     // Toggle on Ctrl+K or Cmd+K
@@ -725,33 +727,13 @@ function initGitHubShowcase() {
                 totalContributions += count;
 
                 cell.classList.add(`lvl-${level}`);
-                cell.setAttribute('data-date', curDate.toISOString().split('T')[0]);
+                cell.setAttribute('data-date', curDate.toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric'
+                }));
                 cell.setAttribute('data-count', count);
                 cell.setAttribute('data-level', level);
-
-                // Tooltip Listeners
-                cell.addEventListener('mouseenter', () => {
-                    if (!tooltip) return;
-                    const dateFormatted = curDate.toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric'
-                    });
-                    const msg = count === 0
-                        ? `No contributions on ${dateFormatted}`
-                        : `<strong>${count} contribution${count === 1 ? '' : 's'}</strong> on ${dateFormatted}`;
-
-                    tooltip.innerHTML = msg;
-                    tooltip.classList.add('visible');
-
-                    const rect = cell.getBoundingClientRect();
-                    tooltip.style.left = `${rect.left + rect.width / 2}px`;
-                    tooltip.style.top = `${rect.top}px`;
-                });
-
-                cell.addEventListener('mouseleave', () => {
-                    if (tooltip) tooltip.classList.remove('visible');
-                });
             }
 
             fragment.appendChild(cell);
@@ -759,6 +741,29 @@ function initGitHubShowcase() {
     }
 
     grid.appendChild(fragment);
+
+    // Delegated tooltip listeners (2 listeners instead of 700+)
+    if (tooltip) {
+        grid.addEventListener('mouseover', (e) => {
+            const cell = e.target.closest('.gh-cell[data-date]');
+            if (!cell) return;
+            const dateFormatted = cell.getAttribute('data-date');
+            const count = Number(cell.getAttribute('data-count')) || 0;
+            tooltip.innerHTML = count === 0
+                ? `No contributions on ${dateFormatted}`
+                : `<strong>${count} contribution${count === 1 ? '' : 's'}</strong> on ${dateFormatted}`;
+            tooltip.classList.add('visible');
+            const rect = cell.getBoundingClientRect();
+            tooltip.style.left = `${rect.left + rect.width / 2}px`;
+            tooltip.style.top = `${rect.top}px`;
+        });
+
+        grid.addEventListener('mouseout', (e) => {
+            if (e.target.closest('.gh-cell[data-date]')) {
+                tooltip.classList.remove('visible');
+            }
+        });
+    }
 
     // Update dynamic contributions counter
     if (contribsEl && totalContributions > 0) {
@@ -877,8 +882,49 @@ function initGitHubShowcase() {
     }
 }
 
+// --- Smooth Scrolling (Lenis with graceful native fallback) ---
+function initSmoothScroll() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    if (typeof window.Lenis === 'undefined') return;
+
+    const lenis = new window.Lenis({
+        duration: 1.05,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        orientation: 'vertical',
+        gestureOrientation: 'vertical',
+        smoothWheel: true,
+        wheelMultiplier: 1,
+        touchMultiplier: 1.5
+    });
+
+    window._lenis = lenis;
+
+    function raf(time) {
+        lenis.raf(time);
+        requestAnimationFrame(raf);
+    }
+    requestAnimationFrame(raf);
+
+    // Smooth anchor navigation via Lenis
+    document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+        anchor.addEventListener('click', (e) => {
+            const href = anchor.getAttribute('href');
+            if (!href || href === '#') return;
+            const target = document.querySelector(href);
+            if (target) {
+                e.preventDefault();
+                lenis.scrollTo(target, { offset: -70 });
+            }
+        });
+    });
+}
+
 // Start animations when the page loads
 document.addEventListener("DOMContentLoaded", () => {
+    initSmoothScroll();
     typingEffect();
     initStatsCounter();
     initASCII();

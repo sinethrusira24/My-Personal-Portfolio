@@ -56,32 +56,43 @@ body {
     position: relative;
 }
 
-/* Ambient Glow */
+html.lenis,
+html.lenis body {
+    height: auto;
+}
+
+.lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+    overflow: hidden;
+}
+
+/* Ambient Glow (pure radial-gradient: zero GPU blur-filter lag) */
 .ambient-glow {
     position: fixed;
-    /* Changed from absolute to fixed to prevent extra scrolling */
-    width: 600px;
-    height: 600px;
-    background: radial-gradient(circle, var(--accent-glow) 0%, transparent 60%);
-    filter: blur(120px);
+    width: 960px;
+    height: 960px;
+    background: radial-gradient(circle, rgba(168, 85, 247, 0.22) 0%, rgba(168, 85, 247, 0.08) 35%, transparent 68%);
     z-index: -1;
     border-radius: 50%;
     pointer-events: none;
-    transform: translateZ(0);
     will-change: transform;
+    contain: strict;
 }
 
 .glow-top {
-    top: -100px;
+    top: -280px;
     left: 50%;
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
 }
 
 .glow-bottom {
-    bottom: -200px;
+    bottom: -380px;
     left: 50%;
-    transform: translateX(-50%);
-    background: radial-gradient(circle, rgba(236, 72, 153, 0.4) 0%, transparent 60%);
+    transform: translate3d(-50%, 0, 0);
+    background: radial-gradient(circle, rgba(236, 72, 153, 0.16) 0%, rgba(168, 85, 247, 0.06) 38%, transparent 68%);
 }
 
 h1,
@@ -408,10 +419,8 @@ h3 {
     align-items: center;
     padding: 1.75rem 2.5rem;
     border-radius: 20px;
-    background: var(--surface);
+    background: rgba(18, 12, 31, 0.88);
     border: 1px solid var(--border-color);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 0 20px rgba(168, 85, 247, 0.05);
 }
 
@@ -492,19 +501,16 @@ h3 {
 }
 
 .glass-panel {
-    background: var(--surface);
-    backdrop-filter: blur(10px);
+    background: rgba(18, 12, 31, 0.88);
     border: 1px solid var(--border-color);
     border-radius: 16px;
     padding: 2rem;
     display: flex;
     gap: 1.5rem;
     align-items: center;
-    transition: all 0.4s ease;
+    transition: transform 0.35s ease, background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
     cursor: pointer;
-    will-change: transform, box-shadow, border-color;
-    transform: translateZ(0);
-    backface-visibility: hidden;
+    contain: layout style;
 }
 
 .glass-panel:hover {
@@ -947,10 +953,9 @@ h3 {
     max-width: 700px;
     overflow: hidden;
     padding: 1.5rem 0;
-    background: var(--surface);
+    background: rgba(18, 12, 31, 0.88);
     border-radius: 30px;
     border: 1px solid var(--border-color);
-    backdrop-filter: blur(5px);
     position: relative;
     -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
     mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
@@ -1109,17 +1114,16 @@ h3 {
 /* --- Live GitHub Stats & Purple Contribution Showcase --- */
 .github-showcase-card {
     position: relative;
-    background: rgba(14, 10, 24, 0.72);
+    background: rgba(14, 10, 24, 0.9);
     border: 1px solid rgba(168, 85, 247, 0.22);
     border-radius: 20px;
     padding: 2.25rem;
     margin-top: 2.5rem;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.7), 0 0 35px -10px rgba(168, 85, 247, 0.15);
     overflow: hidden;
     transition: border-color 0.4s ease, box-shadow 0.4s ease;
     z-index: 1;
+    contain: layout style;
 }
 
 .github-showcase-card:hover {
@@ -1557,13 +1561,11 @@ h3 {
 .lvl-3 {
     background: #9333ea;
     border: 1px solid rgba(216, 180, 254, 0.5);
-    box-shadow: 0 0 6px rgba(147, 51, 234, 0.5);
 }
 
 .lvl-4 {
     background: #c084fc;
     border: 1px solid #ffffff;
-    box-shadow: 0 0 8px rgba(192, 132, 252, 0.9);
 }
 
 /* Floating Tooltip */
@@ -1714,9 +1716,8 @@ a.contact-info-row:hover .info-icon {
 .contact-form-wrapper {
     padding: 2.5rem;
     border-radius: 20px;
-    background: rgba(20, 15, 25, 0.6);
+    background: rgba(20, 15, 25, 0.88);
     border: 1px solid var(--border-color);
-    backdrop-filter: blur(10px);
 }
 
 .form-heading {

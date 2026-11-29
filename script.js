@@ -292,8 +292,9 @@ function initASCII() {
 
         // Adjust font size based on screen width for responsiveness without clipping
         const isMobile = window.innerWidth < 768;
-        const isSmallMobile = window.innerWidth < 420;
-        const fontSize = isSmallMobile ? 40 : (isMobile ? 50 : (window.innerWidth < 1024 ? 90 : 130));
+        const fontSize = isMobile
+            ? Math.max(54, Math.min(Math.floor(offscreen.width / 4.6), 74))
+            : (window.innerWidth < 1024 ? 90 : 130);
 
         // Draw the text internally using Space Mono font
         offCtx.font = `bold ${fontSize}px "Space Mono", monospace`;
@@ -303,8 +304,9 @@ function initASCII() {
 
         // Stack words on mobile, side-by-side on desktop
         if (isMobile) {
-            offCtx.fillText('SINETH', offscreen.width / 2, offscreen.height / 2 - 25);
-            offCtx.fillText('RUSIRA', offscreen.width / 2, offscreen.height / 2 + 35);
+            const lineOffset = fontSize * 0.58;
+            offCtx.fillText('SINETH', offscreen.width / 2, offscreen.height / 2 - lineOffset);
+            offCtx.fillText('RUSIRA', offscreen.width / 2, offscreen.height / 2 + lineOffset);
         } else {
             offCtx.fillText('SINETH RUSIRA', offscreen.width / 2, offscreen.height / 2);
         }
@@ -313,8 +315,9 @@ function initASCII() {
         const imgData = offCtx.getImageData(0, 0, offscreen.width, offscreen.height).data;
         particles = [];
 
-        // Spacing between ASCII characters (larger on mobile for 60fps GPU performance)
-        const gridSize = isMobile ? 8 : 6;
+        // Denser sampling on mobile so smaller letters remain crisp and readable
+        const gridSize = isMobile ? 4 : 6;
+        const alphaThreshold = isMobile ? 96 : 128;
         const chars = ['0', '1', '{', '}', '<', '>'];
 
         for (let y = 0; y < offscreen.height; y += gridSize) {
@@ -323,7 +326,7 @@ function initASCII() {
                 const alpha = imgData[index + 3];
 
                 // If pixel is visible, add a particle data point
-                if (alpha > 128) {
+                if (alpha > alphaThreshold) {
                     particles.push({
                         x: x,
                         y: y,
@@ -342,8 +345,9 @@ function initASCII() {
 
         ctx.clearRect(0, 0, asciiCanvas.width, asciiCanvas.height);
 
-        // Render the particles using JetBrains Mono font
-        ctx.font = 'bold 7px "JetBrains Mono", monospace';
+        // Render the particles using JetBrains Mono font (smaller on mobile for sharp letterforms)
+        const particleFontSize = window.innerWidth < 768 ? 5 : 7;
+        ctx.font = `bold ${particleFontSize}px "JetBrains Mono", monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
@@ -425,7 +429,7 @@ function initCommandPalette() {
         isOpen = true;
         overlay.classList.add('active');
         overlay.setAttribute('aria-hidden', 'false');
-        if (window._lenis) window._lenis.stop();
+        if (window._smoothScroll) window._smoothScroll.stop();
         setTimeout(() => {
             input.focus();
         }, 60);
@@ -437,7 +441,7 @@ function initCommandPalette() {
         overlay.classList.remove('active');
         overlay.setAttribute('aria-hidden', 'true');
         input.value = '';
-        if (window._lenis) window._lenis.start();
+        if (window._smoothScroll) window._smoothScroll.start();
     }
 
     // Toggle on Ctrl+K or Cmd+K
@@ -882,33 +886,75 @@ function initGitHubShowcase() {
     }
 }
 
-// --- Smooth Scrolling (Lenis with graceful native fallback) ---
+// --- Zero-Dependency Smooth Wheel Scrolling ---
 function initSmoothScroll() {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return;
     }
 
-    if (typeof window.Lenis === 'undefined') return;
-
-    const lenis = new window.Lenis({
-        duration: 1.05,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        orientation: 'vertical',
-        gestureOrientation: 'vertical',
-        smoothWheel: true,
-        wheelMultiplier: 1,
-        touchMultiplier: 1.5
-    });
-
-    window._lenis = lenis;
-
-    function raf(time) {
-        lenis.raf(time);
-        requestAnimationFrame(raf);
+    // Only apply custom wheel smoothing on fine-pointer (mouse/desktop) devices
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+        return;
     }
-    requestAnimationFrame(raf);
 
-    // Smooth anchor navigation via Lenis
+    let currentY = window.scrollY;
+    let targetY = window.scrollY;
+    let rafId = null;
+    let isPaused = false;
+    const ease = 0.1;
+
+    window._smoothScroll = {
+        stop() { isPaused = true; },
+        start() {
+            isPaused = false;
+            currentY = targetY = window.scrollY;
+        },
+        scrollTo(y) {
+            const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+            targetY = Math.max(0, Math.min(maxScroll, y));
+            if (!rafId) rafId = requestAnimationFrame(update);
+        }
+    };
+
+    function update() {
+        if (isPaused) {
+            rafId = null;
+            return;
+        }
+        const diff = targetY - currentY;
+        if (Math.abs(diff) < 0.5) {
+            currentY = targetY;
+            window.scrollTo({ top: currentY, behavior: 'instant' });
+            rafId = null;
+            return;
+        }
+        currentY += diff * ease;
+        window.scrollTo({ top: currentY, behavior: 'instant' });
+        rafId = requestAnimationFrame(update);
+    }
+
+    // Sync when user drags the scrollbar or uses keyboard arrows
+    window.addEventListener('scroll', () => {
+        if (!rafId) {
+            currentY = targetY = window.scrollY;
+        }
+    }, { passive: true });
+
+    window.addEventListener('wheel', (e) => {
+        if (isPaused || e.ctrlKey) return;
+
+        // Allow native scrolling inside inner scrollable elements (e.g. terminal output, calendar)
+        const scrollable = e.target.closest('.cmd-output, .gh-calendar-scroll');
+        if (scrollable) return;
+
+        e.preventDefault();
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        if (!rafId) currentY = targetY = window.scrollY;
+        targetY = Math.max(0, Math.min(maxScroll, targetY + e.deltaY));
+        if (!rafId) rafId = requestAnimationFrame(update);
+    }, { passive: false });
+
+    // Smooth anchor links
     document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
         anchor.addEventListener('click', (e) => {
             const href = anchor.getAttribute('href');
@@ -916,7 +962,8 @@ function initSmoothScroll() {
             const target = document.querySelector(href);
             if (target) {
                 e.preventDefault();
-                lenis.scrollTo(target, { offset: -70 });
+                const top = target.getBoundingClientRect().top + window.scrollY - 70;
+                window._smoothScroll.scrollTo(top);
             }
         });
     });
@@ -924,12 +971,13 @@ function initSmoothScroll() {
 
 // Start animations when the page loads
 document.addEventListener("DOMContentLoaded", () => {
-    initSmoothScroll();
-    typingEffect();
-    initStatsCounter();
-    initASCII();
-    initCommandPalette();
-    initGitHubShowcase();
     const hero = document.getElementById('hero');
     if (hero) hero.classList.add('active');
+
+    try { typingEffect(); } catch (e) { console.error(e); }
+    try { initStatsCounter(); } catch (e) { console.error(e); }
+    try { initASCII(); } catch (e) { console.error(e); }
+    try { initCommandPalette(); } catch (e) { console.error(e); }
+    try { initGitHubShowcase(); } catch (e) { console.error(e); }
+    try { initSmoothScroll(); } catch (e) { console.error(e); }
 });
